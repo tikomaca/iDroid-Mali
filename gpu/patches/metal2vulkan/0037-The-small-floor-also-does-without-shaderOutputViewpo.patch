@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LensusCode <lensus499@gmail.com>
+Date: Fri, 11 Dec 2026 20:22:59 -0400
+Subject: [PATCH] The small floor also does without shaderOutputViewportIndex
+
+Mesa PanVK on ARM Mali Bifrost/Valhall lacks shaderOutputViewportIndex in
+addition to shaderOutputLayer and 1024-thread compute workgroups. Under
+M2V_SMALL_FLOOR, leave shaderOutputViewportIndex disabled when unreported so
+Vulkan queries stay truthful: the translator already lowers fragment
+ViewportIndex reads to zero when neither viewport-index capability is enabled
+and rejects pipelines that write ViewportIndex.
+
+The E0308 the review found is fixed: SMALL_WITHOUT is a slice now, compared by
+as_str(). Tests follow current main, where the feature is optional (a device
+without it is over both floors with the capability left off).
+
+Upstream-Status: Pending
+Signed-off-by: LensusCode <lensus499@gmail.com>
+
+
+---
+ crates/metal2vulkan-runtime/src/floor.rs      |  8 +++---
+ .../metal2vulkan-runtime/src/tests/floor.rs   | 28 +++++++++++++++++++
+ 2 files changed, 32 insertions(+), 4 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index 21d414c..f6f54c5 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -840,9 +840,9 @@ pub(crate) fn small() -> bool {
+ /// small floor ([`small`]).
+ pub(crate) const SMALL_WORKGROUP: u32 = 512;
+ 
+-/// The one feature of [`REQUIRED`] that the small floor ([`small`]) does without, by its
+-/// Vulkan name: enabled where the device reports it, as ever.
+-pub(crate) const SMALL_WITHOUT: &str = "shaderOutputLayer";
++/// The features of [`REQUIRED`] that the small floor ([`small`]) does without, by their
++/// Vulkan names: enabled where the device reports them, as ever.
++pub(crate) const SMALL_WITHOUT: &[&str] = &["shaderOutputLayer", "shaderOutputViewportIndex"];
+ 
+ /// The feature device creation enables where the device reports it, for a vertex or
+ /// post-tessellation vertex function's `[[clip_distance]]` and the render encoder's depth-range
+@@ -1598,7 +1598,7 @@ pub(crate) fn decide_under(device: &Queried, small: bool) -> Result<Capabilities
+     for feature in REQUIRED.iter().chain(portability) {
+         if *(feature.field)(&mut reported) == vk::TRUE {
+             *(feature.field)(&mut features) = vk::TRUE;
+-        } else if !(small && vulkan_name(feature.member) == SMALL_WITHOUT) {
++        } else if !(small && SMALL_WITHOUT.contains(&vulkan_name(feature.member).as_str())) {
+             missing.push(Missing::Feature {
+                 structure: feature.structure,
+                 member: vulkan_name(feature.member),
+diff --git a/crates/metal2vulkan-runtime/src/tests/floor.rs b/crates/metal2vulkan-runtime/src/tests/floor.rs
+index e7de81a..f2fd2a0 100644
+--- a/crates/metal2vulkan-runtime/src/tests/floor.rs
++++ b/crates/metal2vulkan-runtime/src/tests/floor.rs
+@@ -523,6 +523,34 @@ fn the_small_floor_enables_the_layer_output_where_reported_and_is_the_floor_othe
+     assert!(crate::floor::decide_under(&device, true).is_err());
+ }
+ 
++#[test]
++fn the_small_floor_takes_a_device_without_the_viewport_index_output() {
++    // Current main made shaderOutputViewportIndex optional (the PowerVR C-Series lacks it), so a
++    // device without it is over both floors: the capability stays off, and the translator lowers
++    // a fragment read of ViewportIndex to zero and refuses a function that writes it. The small
++    // floor takes such a device with the workgroups and the layer output it also lacks (PanVK on
++    // Mali Bifrost/Valhall), where the full floor refuses it for those.
++    let mut device = under_the_floor_as_a_g78();
++    device.features.vulkan12.shader_output_viewport_index = vk::FALSE;
++    let capabilities =
++        crate::floor::decide_under(&device, true).unwrap_or_else(|below| panic!("{below}"));
++    assert_eq!(
++        capabilities.features.vulkan12.shader_output_viewport_index,
++        vk::FALSE
++    );
++    assert!(crate::floor::decide_under(&device, false).is_err());
++    // Where the device reports it, the small floor enables it as the full floor does (the test
++    // above, a_device_without_the_viewport_index_output_meets_the_floor, covers the full floor).
++    let mut reported = under_the_floor_as_a_g78();
++    reported.features.vulkan12.shader_output_viewport_index = vk::TRUE;
++    let capabilities =
++        crate::floor::decide_under(&reported, true).unwrap_or_else(|below| panic!("{below}"));
++    assert_eq!(
++        capabilities.features.vulkan12.shader_output_viewport_index,
++        vk::TRUE
++    );
++}
++
+ #[test]
+ fn each_missing_feature_is_named() {
+     const V11: &str = "VkPhysicalDeviceVulkan11Features";
+-- 
+2.47.3
+
