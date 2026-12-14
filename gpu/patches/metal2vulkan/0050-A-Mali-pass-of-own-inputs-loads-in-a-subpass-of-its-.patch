@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Mon, 14 Dec 2026 00:00:00 +0000
+Subject: [PATCH] A Mali pass of own inputs loads in a subpass of its own, as
+ an Adreno's
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The two-subpass form of a single-sample pass of the own inputs form — its
+attachment loads in an empty subpass 0, its draws and in-place input reads in
+subpass 1, a by-region dependency between — was the Adreno 840's workaround
+alone ([Core::adreno_two_subpasses]). It is what keeps a tile-based renderer
+on its on-chip tile path across the loads and the reads, which is every bit
+as much a Mali's own interest: ARM's proprietary driver and Mesa's PanVK
+take it too ([Core::mali]). A device that is neither keeps the form it had.
+---
+ crates/metal2vulkan-runtime/src/render_pass.rs | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/render_pass.rs b/crates/metal2vulkan-runtime/src/render_pass.rs
+index 573e0122fabe4c61151980342306e88a2934dd31..5e7e2f8e069a357e6a3f95e69e23d68e73469f5c 100644
+--- a/crates/metal2vulkan-runtime/src/render_pass.rs
++++ b/crates/metal2vulkan-runtime/src/render_pass.rs
+@@ -292,7 +292,8 @@ impl Shape {
+                 .depth_stencil_resolve_attachment(resolved);
+             subpass = subpass.push_next(&mut resolve);
+         }
+-        let two_subpasses = core.adreno_two_subpasses && self.two_subpasses();
++        let two_subpasses =
++            (core.adreno_two_subpasses || core.mali) && self.two_subpasses();
+         let active = u32::from(two_subpasses);
+         // The own inputs form's self-dependency on the drawing subpass: a barrier recorded inside
+         // it orders its colour attachment writes before its input attachment reads, by region

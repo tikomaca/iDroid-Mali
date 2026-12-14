@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Mon, 14 Dec 2026 01:14:45 +0000
+Subject: [PATCH] Android: a lost device ends the host, for the launcher to
+ restart it
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Every command buffer fails once the rt platform's device is lost, so a
+host that stays serves a guest that draws nothing — on Android the black
+screen the person sees until the app is opened again. Where the
+environment's REIMS_EXIT_ON_LOST names it (the app's launcher alone sets
+it, Gpu.java), the host raises its own SIGTERM, which its exit thread
+takes (gpu-host.cpp, exit_on_sigterm): its quiesce writes the pipeline
+caches before the exit, so the host the launcher starts next compiles
+from them, not nothing. Held nowhere else: on a macOS host, or where the
+launcher names nothing, the host stays as before, for a debugger to hold.
+---
+ .../src/rt_platform/command.rs                | 42 +++++++++++++++++++
+ 1 file changed, 42 insertions(+)
+
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/command.rs b/crates/reims-vgpu-vulkan/src/rt_platform/command.rs
+index 537d32449964302a655e7cc460ffdada07ba80ce..a6b506bb3aeea4948626d1a7b0915ddb8e694200 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/command.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/command.rs
+@@ -741,6 +741,48 @@ impl DeviceLoss {
+         for line in self.flights.lines(&self.gpu, when) {
+             say_lost(&line);
+         }
++        // PunkVI 2.1: on Android, where the app's launcher restarts the host when it ends, a
++        // lost device ends the host at once, by the exit its SIGTERM takes (gpu-host.cpp,
++        // exit_on_sigterm): every command buffer fails from here on, and a host that stays
++        // serves a guest that draws nothing — the black screen the person sees until the app
++        // is opened again. The exit's quiesce writes the pipeline caches (`cache::growth_eighths`
++        // wrote theirs through the run), so the restarted host compiles from them, not nothing.
++        // `REIMS_EXIT_ON_LOST` names it, set by the app's launcher alone (Gpu.java); anywhere
++        // else the host stays, as before, for a debugger to hold it.
++        exit_on_lost();
++    }
++}
++
++/// Ends the host where the environment's `REIMS_EXIT_ON_LOST` names it and the platform is
++/// Android's: the SIGTERM `exit_on_sigterm`'s thread takes (gpu-host.cpp), whose quiesce writes
++/// the pipeline caches before the exit. Held nowhere else: a lost device's host stays, as
++/// before, where the launcher names nothing or the platform is not Android's.
++fn exit_on_lost() {
++    #[cfg(target_os = "android")]
++    {
++        if std::env::var_os("REIMS_EXIT_ON_LOST").is_some_and(|v| v == "1") {
++            say_lost(&format!(
++                "reims-vgpu: the host ends for the launcher to restart it ({DEVICE_LOST})\n"
++            ));
++            // SAFETY: kill to this process, of a signal blocked in every thread of the host
++            // (gpu-host.cpp, exit_on_sigterm) and taken by its own thread; the quiesce it runs
++            // writes the pipeline caches and the host exits.
++            unsafe { signal_sigterm() };
++        }
++    }
++    #[cfg(not(target_os = "android"))]
++    {}
++}
++
++/// Raises the host's SIGTERM, which `exit_on_sigterm`'s thread takes (gpu-host.cpp): the signal
++/// is blocked in every thread the host starts, so this ends the host whatever thread the loss
++/// was read on, without unwinding it.
++#[cfg(target_os = "android")]
++fn signal_sigterm() {
++    // libc's kill, this process, SIGTERM (15): the signal the app's own Process.destroy sends,
++    // whose thread the host runs its quiesce on.
++    unsafe {
++        libc::kill(libc::getpid(), libc::SIGTERM);
+     }
+ }
+ 

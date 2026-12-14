@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: iDroid <idroid@localhost>
+Date: Mon, 14 Dec 2026 00:00:00 +0000
+Subject: [PATCH] Android: a pipeline cache that outlives the app's data
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+On Android the process's HOME points into the app's own files, which the
+system wipes when it clears the app's data — a pipeline cache that lived
+there died with them, and every boot after compiled every pipeline anew.
+M2V_PIPELINE_CACHE_DIR, which the host's launcher sets to a directory it
+keeps across a wipe (the app's external files, or one on a removable
+volume), names where the device's caches live instead; absent it, the user's
+cache directory answers, as before, and no other OS reads the variable.
+---
+ .../src/rt_platform/device.rs                 | 26 +++++++++++++++++--
+ 1 file changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/crates/reims-vgpu-vulkan/src/rt_platform/device.rs b/crates/reims-vgpu-vulkan/src/rt_platform/device.rs
+index e8527d4255754c04a9851f7b389232973e5dafde..0f13d55bc76328e85568310cfa244adbb5ba1d92 100644
+--- a/crates/reims-vgpu-vulkan/src/rt_platform/device.rs
++++ b/crates/reims-vgpu-vulkan/src/rt_platform/device.rs
+@@ -401,6 +401,7 @@
+ //! they are at each of its events (`super::command`), at most one each 50 ms while command buffers
+ //! commit or complete, so a traced run shows them over time.
+ 
++use std::path::PathBuf;
+ use std::sync::{Arc, OnceLock};
+ 
+ use ash::vk;
+@@ -1333,6 +1334,21 @@ const CACHE: &str = "reims-vgpu-rt";
+ #[cfg(any(test, feature = "testkit"))]
+ const CACHE: &str = "reims-vgpu-rt-tests";
+ 
++/// Where an Android host's rt device keeps its caches: the directory the environment's
++/// `M2V_PIPELINE_CACHE_DIR` names (the PunkVI change), for a launcher that places them where they
++/// outlive the app's own data. `None` where it names nothing, and on every other OS, where the
++/// user's cache directory answers ([`crate::os::user_cache_directory`]).
++fn android_cache_directory() -> Option<PathBuf> {
++    #[cfg(target_os = "android")]
++    {
++        std::env::var_os("M2V_PIPELINE_CACHE_DIR").map(PathBuf::from)
++    }
++    #[cfg(not(target_os = "android"))]
++    {
++        None
++    }
++}
++
+ /// The most bytes [`CACHE`] holds, 25 GiB. A macOS 26 guest's built-in apps, each launched once,
+ /// need more than 1 GiB of translations and driver records on an RTX 5080 laptop. An entry dropped
+ /// past the capacity is compiled again at the next boot that draws with it.
+@@ -1583,11 +1599,17 @@ pub fn open(page_size: u64) -> Result<RtObj<RtDevice>, Unopened> {
+         ));
+     };
+     let (mut options, fences) = shared_options(&instance, physical);
+-    // rt's pool allocations, noted as rt maps them and forgotten as it unmaps them, among which a
++    // rt's pool allocations, noted as rt maps them and forgotten as rt unmaps them, among which a
+     // lost device's fault is placed (`super::fault`).
+     let allocations = Arc::new(super::fault::Allocations::default());
+     options.block_mappings = Some(Arc::clone(&allocations) as Arc<dyn rt::BlockMappings>);
+-    options.pipeline_cache_dir = crate::os::user_cache_directory().map(|dir| dir.join(CACHE));
++    // On Android the app's files, which the process's `HOME` points into, are wiped when the app's
++    // own data is; a pipeline cache that lived there died with them. `M2V_PIPELINE_CACHE_DIR`,
++    // which the host's launcher sets to a directory it keeps, names where the cache lives instead
++    // (the PunkVI change); absent it, the cache is where the OS puts it, as before.
++    options.pipeline_cache_dir = android_cache_directory().or_else(|| {
++        crate::os::user_cache_directory().map(|dir| dir.join(CACHE))
++    });
+     options.pipeline_cache_cap = Some(SHADER_CACHE_CAPACITY);
+     let device = rt::Device::new(physical, options)?;
+     // Where it binds no several dma-bufs behind one buffer, a view more than one holds is mapped
