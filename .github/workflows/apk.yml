@@ -157,7 +157,7 @@ jobs:
           # git can then describe every commit above it,
           # and the build names a version instead of 0.0-unknown.
           git describe --tags >/dev/null 2>&1 \
-            || git tag v0.7.1 "$(git rev-list --max-parents=0 HEAD)"
+            || git tag v0.8 "$(git rev-list --max-parents=0 HEAD)"
           scripts/build-apk.sh | tee build/apk.log
           # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
