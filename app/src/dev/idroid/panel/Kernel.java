@@ -97,9 +97,13 @@ final class Kernel {
             int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
             // 只在启动时读取一次，保证内核与 GPU 使用同一个分辨率。
             PowerManager power = quality == PhoneDisplay.AUTO ? c.getSystemService(PowerManager.class) : null;
+            // The device's GPU an ARM Mali one, read once for this boot (PhoneDisplay's docs):
+            // the renderer's own name names it, whatever driver serves it (PanVK, ARM's own).
+            boolean mali = android.opengl.GLES10.glGetString(android.opengl.GLES10.GL_RENDERER)
+                    .toLowerCase(java.util.Locale.ROOT).contains("mali");
             try {
                 display = new PhoneDisplay(prefs.getInt(PhoneDisplay.WIDTH, 390), quality,
-                        power != null && power.isPowerSaveMode()).effective(extra);
+                        power != null && power.isPowerSaveMode(), mali).effective(extra);
             } catch (IllegalArgumentException e) {
                 return launchFailed(c, boot, "Invalid phone display option", e);
             }

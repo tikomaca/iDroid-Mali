@@ -6,5 +6,5 @@
     <string name="phone_quality">Rendering quality</string>
     <string name="phone_points">%1$d pt wide · fewer points enlarge the interface</string>
     <string name="phone_next_boot">Saved. Force stop iDroid in Android app settings and reopen it to apply. Default is 390 pt at 3×.</string>
-    <string name="phone_quality_auto">Auto · 2× with Android Battery Saver at boot, otherwise 3×</string>
+    <string name="phone_quality_auto">Auto · 2× with Battery Saver at boot or on a Mali GPU, otherwise 3×</string>
 </resources>

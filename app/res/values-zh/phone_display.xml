@@ -6,5 +6,5 @@
     <string name="phone_quality">渲染质量</string>
     <string name="phone_points">宽 %1$d 点 · 点数越少，界面越大</string>
     <string name="phone_next_boot">已保存。在安卓应用设置中强行停止 iDroid，再重新打开即可生效。默认宽度为 390 点，倍率为 3×。</string>
-    <string name="phone_quality_auto">自动 · 启动时安卓处于省电模式用 2×，否则用 3×</string>
+    <string name="phone_quality_auto">自动 · 启动时省电模式或 Mali GPU 用 2×，否则用 3×</string>
 </resources>

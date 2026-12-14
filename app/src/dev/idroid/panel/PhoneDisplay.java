@@ -13,11 +13,22 @@ final class PhoneDisplay {
     }
 
     PhoneDisplay(int requested, int quality, boolean saving) {
+        this(requested, quality, saving, false);
+    }
+
+    /**
+     * The PunkVI 2.2 change: `mali` is the device's GPU an ARM Mali one, which the EGL
+     * driver's name says (Kernel reads it). Auto's 3x is 55% more pixels than 2x — a whole
+     * display's worth of shading a 2-core Mali-G57 runs to keep up with every frame — so where
+     * the user has not chosen, auto draws 2x on a Mali and 3x everywhere else: a page scrolls
+     * smoothly sooner than it scrolls sharp. A choice the user made (2x, 3x) is kept as it is.
+     */
+    PhoneDisplay(int requested, int quality, boolean saving, boolean mali) {
         int valid = 390;
         for (int w : WIDTHS) if (w == requested) valid = w;
         points = valid;
         this.quality = quality == AUTO || quality == 2 ? quality : 3;
-        scale = this.quality == AUTO ? (saving ? 2 : 3) : this.quality;
+        scale = this.quality == AUTO ? (saving || mali ? 2 : 3) : this.quality;
         width = points * scale;
         // Round in points first so both backing scales have the same layout and even pixels.
         height = 2 * Math.round(points * 422f / 390f) * scale;
