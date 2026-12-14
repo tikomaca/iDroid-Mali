@@ -136,14 +136,18 @@ static const char FRAG_EASU[] =
     "  if (U) w = (1.0 - pp.x) * pp.y;\n"
     "  if (V) w = pp.x * pp.y;\n"
     "  float dc = lD - lC, cb = lC - lB;\n"
-    "  float lenX = clamp(abs(lD - lB) / max(abs(dc), abs(cb)), 0.0, 1.0);\n"
+    "  float lenX = clamp(abs(lD - lB) / max(max(abs(dc), abs(cb)), 1e-6), 0.0, 1.0);\n"
     "  dir.x += (lD - lB) * w; len += lenX * lenX * w;\n"
     "  float ec = lE - lC, ca = lC - lA;\n"
-    "  float lenY = clamp(abs(lE - lA) / max(abs(ec), abs(ca)), 0.0, 1.0);\n"
+    "  float lenY = clamp(abs(lE - lA) / max(max(abs(ec), abs(ca)), 1e-6), 0.0, 1.0);\n"
     "  dir.y += (lE - lA) * w; len += lenY * lenY * w;\n"
     "}\n"
     "void main() {\n"
-    "  vec2 pp = gl_FragCoord.xy * u_con0.xy + u_con0.zw;\n"
+    // The reference's position is built from the integer pixel (FsrEasuF's ip, ffx_fsr1.h:337:
+    // AF2(ip)*con0.xy+con0.zw, ip = AU2(gl_FragCoord.xy) in AMD's own GLSL sample) — the
+    // pixel the fragment is in, not gl_FragCoord's centre; the centre would shift every
+    // subpixel sample by half an input pixel step and the whole image with it.
+    "  vec2 pp = vec2(ivec2(gl_FragCoord.xy)) * u_con0.xy + u_con0.zw;\n"
     "  vec2 fp = floor(pp);\n"
     "  pp -= fp;\n"
     "  ivec2 f = ivec2(fp);\n"
@@ -218,9 +222,12 @@ static const char FRAG_RCAS[] =
     // Min and max of ring (ffx_fsr1.h:740).
     "  vec3 mn4 = min(min(b, d), min(f, h));\n"
     "  vec3 mx4 = max(max(b, d), max(f, h));\n"
-    // Limiters (ffx_fsr1.h:748): the reference's peakC = (1, -4).
-    "  vec3 hitMin = min(mn4, e) / (4.0 * mx4);\n"
-    "  vec3 hitMax = (1.0 - max(mx4, e)) / (4.0 * mn4 - 4.0);\n"
+    // Limiters (ffx_fsr1.h:748): the reference's peakC = (1, -4). The denominators reach 0
+    // on a pure-white or pure-black ring (mx4 = 0 or mn4 = 1), where the reference's own
+    // exact division would go 0/0; the epsilon holds the intended 0, and the pixel passes
+    // through — the plain white and black of the iOS UI is exactly this case.
+    "  vec3 hitMin = min(mn4, e) / max(4.0 * mx4, 1e-6);\n"
+    "  vec3 hitMax = (1.0 - max(mx4, e)) / min(4.0 * mn4 - 4.0, -1e-6);\n"
     "  vec3 lobe3 = max(-hitMin, hitMax);\n"
     "  const float LIMIT = 0.25 - 1.0 / 16.0;  // FSR_RCAS_LIMIT\n"
     "  float lobe = max(-LIMIT, min(max(max(lobe3.r, lobe3.g), lobe3.b), 0.0)) * u_con.x;\n"
