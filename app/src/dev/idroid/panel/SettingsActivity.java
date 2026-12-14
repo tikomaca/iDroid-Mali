@@ -266,6 +266,21 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);  // (not inside the switch's own callback)
                     });
         }
+        if (current == Device.PHONE) {
+            // PunkVI 2.4: the FSR1 pass — where the panel's frames are smaller than the
+            // panel's own pixels (PunkVI's render scale), they are upscaled into them by
+            // AMD's FSR1 (EASU + RCAS) on this device's GPU before the layer shows them, so
+            // the panel keeps iOS's own edges instead of the compositor's plain stretch.
+            // Off by default: a panel already at its own resolution has nothing to upscale.
+            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+            boolean on = prefs.getBoolean(MainActivity.UPSCALE, false);
+            ui.switchRow(g, getString(R.string.settings_upscale),
+                    getString(on ? R.string.settings_upscale_on : R.string.settings_upscale_off), on,
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(MainActivity.UPSCALE, checked).apply();
+                        button.post(this::render);
+                    });
+        }
         if (current == Device.PHONE && android.os.Build.VERSION.SDK_INT >= 30) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             boolean on = prefs.getBoolean(MainActivity.NAV_BAR, false);

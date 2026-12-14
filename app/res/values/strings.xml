@@ -185,6 +185,9 @@
     <string name="settings_device_current">running now</string>
     <string name="settings_device_switch">Switch to %1$s?</string>
     <string name="settings_device_switch_detail">%1$s is powered off; what is on it stays. A device without firmware yet downloads its own first.</string>
+    <string name="settings_upscale">FSR upscaling (PunkVI)</string>
+    <string name="settings_upscale_on">On — frames smaller than the panel are upscaled into its own pixels by FSR1, keeping iOS's edges</string>
+    <string name="settings_upscale_off">Off — the layer shows the host's frames as they come</string>
     <string name="settings_nav_bar">Android navigation bar</string>
     <string name="settings_nav_bar_on">Kept shown below the screen, so a swipe up from the bottom edge always reaches iOS</string>
     <string name="settings_nav_bar_off">Hidden; a swipe from the bottom edge can bring it back</string>

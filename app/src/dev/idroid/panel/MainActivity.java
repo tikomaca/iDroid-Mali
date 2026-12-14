@@ -489,6 +489,7 @@ public final class MainActivity extends Activity {
     }
 
     static final String PIP = "picture-in-picture";
+    static final String UPSCALE = "fsr-upscale";  // PunkVI 2.4: the FSR1 pass on the panel's frames
     private boolean resumed;
 
     static boolean hasPip(android.content.Context c) {

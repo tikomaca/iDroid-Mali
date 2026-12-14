@@ -183,6 +183,9 @@
     <string name="settings_device_current">当前运行</string>
     <string name="settings_device_switch">切换到 %1$s？</string>
     <string name="settings_device_switch_detail">%1$s 会关机，里面的数据保留。还没有固件的设备会先下载自己的固件。</string>
+    <string name="settings_upscale">FSR 超级分辨率（PunkVI）</string>
+    <string name="settings_upscale_on">开启 — 小于面板自身像素的帧将由 FSR1 放大到面板原生分辨率，保留 iOS 的边缘</string>
+    <string name="settings_upscale_off">关闭 — 图层按主机送来的帧直接显示</string>
     <string name="settings_nav_bar">安卓导航栏</string>
     <string name="settings_nav_bar_on">始终显示在屏幕下方，从底部边缘上滑总是交给 iOS</string>
     <string name="settings_nav_bar_off">隐藏；从底部边缘滑动可能会让它重新出现</string>

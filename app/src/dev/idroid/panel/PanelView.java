@@ -634,6 +634,12 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         // bring it back over the reason.
         DisplayLink.alpha(this, failed ? 0 : alpha);
         DisplayLink.panel(this, l, t, w, h, panelOn);
+        // PunkVI 2.4: the FSR1 pass, where its setting is on — the frame the layer shows
+        // comes as the host drew it (w x h), and the pass draws it into the panel's own
+        // pixels (l..t..w..h are the layer's rectangle on the surface, the pass's sizes
+        // travel with the frames).
+        DisplayLink.upscale(this, getContext().getSharedPreferences("panel", Context.MODE_PRIVATE)
+                .getBoolean(MainActivity.UPSCALE, false));
     }
 
     private void draw() {

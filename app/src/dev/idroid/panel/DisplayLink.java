@@ -117,6 +117,18 @@ final class DisplayLink {
         setPacing(period, 1_250_000_000L, false);
     }
 
+    /**
+     * PunkVI 2.4: whether the frames the host presents are upscaled into the panel's own
+     * resolution by the FSR1 pass before they reach the layer (a panel smaller than the
+     * screen's pixels shows the reference's edges, not the compositor's plain stretch).
+     * Off by default; the panel says at each layout.
+     */
+    static synchronized void upscale(PanelView view, boolean on) {
+        if (view == owner) setUpscale(on);
+    }
+
+    private static native void setUpscale(boolean on);
+
     private static native void setPacing(long periodNanos, long durationNanos, boolean drag);
 
     private static native void setSurface(Surface surface, SurfaceControl parent);

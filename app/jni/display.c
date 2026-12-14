@@ -33,6 +33,7 @@
 #include <unistd.h>
 
 #include "../../kernel/display_link.h"
+#include "upscale.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "iDroid", __VA_ARGS__)
 
@@ -80,6 +81,12 @@ static struct Buffer g_buffers[kBuffers];
 static int g_started;
 static float g_rate;      // the pictures a second the layer gets at most (0: not said)
 static float g_rate_set;  // what the layer was last told
+// PunkVI 2.4's upscaler: off until the panel says otherwise (DisplayLink.setScale). The
+// pass draws each frame into a pool buffer of the panel's own resolution; those carry ids
+// of their own (id >> 32 == 0x55525343, 'RSC'), which this file's buffer table holds the
+// same way it holds the host's, except they are never released to the host: the pool is
+// this process's and the upscaler recycles it.
+static int g_upscale;  // asked for (the pass itself can still be off: upscale_frame says no)
 
 // The layer's frame rate goes with the next transaction where it changed (g_lock held).
 // Prefer Android 12's ASurfaceTransaction_setFrameRateWithChangeStrategy so the panel holds
@@ -567,10 +574,23 @@ static void serve(int fd) {
       struct Buffer* b = NULL;
       for (int i = 0; i < kBuffers; ++i)
         if (g_buffers[i].buffer && g_buffers[i].id == id) b = &g_buffers[i];
+      // The upscaler's pass (PunkVI 2.4): where it is asked for and the picture is smaller
+      // than the panel, the layer shows the pass's own buffer of the panel's resolution
+      // instead, drawn from this frame. The pass takes the frame's acquire fence and gives
+      // the buffer its own end fence; the frame itself stays the host's, held only as long
+      // as the pass reads it. A pass that answers with no buffer (off, unasked-for, or
+      // failed) leaves the frame as it came, its fence with it.
+      struct UpscaleResult up = {0, NULL, 0, 0, -1};
+      if (b && g_layer && g_upscale && !skip && g_width > 0 && g_height > 0)
+        up = upscale_frame(b->buffer, fence, b->width, b->height, g_width, g_height);
       int resized = 0;
       if (b && g_layer) ++g_frames;
       if (b && g_layer && !skip) {
-        apply(b->buffer, b->width, b->height, fence, p.c, p.d);
+        if (up.buffer) {
+          apply(up.buffer, up.width, up.height, up.fence, p.c, p.d);
+        } else {
+          apply(b->buffer, b->width, b->height, fence, p.c, p.d);
+        }
         resized = g_size_changed;
         g_size_changed = 0;
         pthread_mutex_unlock(&g_lock);
@@ -910,6 +930,19 @@ JNIEXPORT void JNICALL Java_dev_idroid_panel_DisplayLink_setAlpha(JNIEnv* env, j
     }
   }
   pthread_mutex_unlock(&g_lock);
+}
+
+// PunkVI 2.4's upscaler: whether the panel's frames are drawn into the panel's own
+// resolution by the FSR1 pass before they reach the layer. Off by default; the panel says
+// at each layout, and the pass's sizes come with the frames themselves.
+JNIEXPORT void JNICALL Java_dev_idroid_panel_DisplayLink_setUpscale(JNIEnv* env, jclass cls,
+                                                                   jboolean on) {
+  (void)env;
+  (void)cls;
+  pthread_mutex_lock(&g_lock);
+  g_upscale = on;
+  pthread_mutex_unlock(&g_lock);
+  LOGI("display link: the FSR1 upscaler is %s", on ? "on" : "off");
 }
 
 // How many frames the host has sent: the panel tells from them when iOS's screen moves.

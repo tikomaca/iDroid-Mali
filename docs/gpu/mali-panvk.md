@@ -30,6 +30,20 @@ is below `metal2vulkan-runtime`'s Vulkan 1.3 floor (e.g. Vulkan 1.1.177).
    - Enables Mesa's size-bounded disk shader cache (`MESA_SHADER_CACHE_DIR`, 512 MiB) and
      async submit thread (`MESA_VK_ENABLE_SUBMIT_THREAD=1`).
 
+## PunkVI (the fork's own, on top of the upstream series)
+
+1. **PunkVI 2.0/2.1 — caches that outlive a wipe, and a host a lost device cannot strand**
+   (`gpu/patches/metal2vulkan` 0049-0051, `gpu/patches/reims-vgpu` 0028-0029): the pipeline
+   cache lives in the app's files, written at an eighth's growth on a Mali; a lost device
+   ends the host and the launcher's watchdog starts it again; the APK workflow tags the
+   fork's base where git names no tag.
+2. **PunkVI 2.2 — a Mali draws auto at 2x, keeps its glass**: the auto scale is 2x on a
+   Mali; the Liquid Glass blur stays on PanVK; `PANVK_DEBUG=noafbc,nofwd`.
+3. **PunkVI 2.4 — FSR1 between the host's frames and the panel's pixels**
+   (`app/jni/upscale.c`): where the guest renders below the panel's own resolution, frames
+   are upscaled into it by AMD's FSR1 (EASU, then RCAS) on the app's own GPU before the
+   layer shows them. Off by default; off at the first failure.
+
 ## Building
 
 Follow the standard GPU build instructions in [gpu/README.md](../../gpu/README.md) to build the
