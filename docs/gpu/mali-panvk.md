@@ -42,7 +42,16 @@ is below `metal2vulkan-runtime`'s Vulkan 1.3 floor (e.g. Vulkan 1.1.177).
 3. **PunkVI 2.4 — FSR1 between the host's frames and the panel's pixels**
    (`app/jni/upscale.c`): where the guest renders below the panel's own resolution, frames
    are upscaled into it by AMD's FSR1 (EASU, then RCAS) on the app's own GPU before the
-   layer shows them. Off by default; off at the first failure.
+   layer shows them. Off by default; off at the first failure. The port's arithmetic is
+   AMD's own bit for bit: a numeric oracle (AMD's `ffx_fsr1` reference transcribed to C
+   beside the port's GLSL, compared pixel by pixel on gradient, hard-corner and noise
+   frames) matches every pixel, and it found — and the port fixed — three real defects:
+   EASU read `gl_FragCoord`'s centre instead of the integer pixel (every subpixel sample
+   shifted half an input step, the whole image with it), EASU went NaN on flat regions (a
+   plain sky, a keyboard) where the neighbouring diffs' max is 0, and RCAS went NaN on a
+   pure-white or pure-black ring — the plain white and black of the iOS UI. Where the
+   reference approximates a reciprocal by a bit trick, the port spells the exact division:
+   only sharper.
 
 ## Building
 
